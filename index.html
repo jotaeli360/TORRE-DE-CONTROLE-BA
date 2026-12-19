@@ -8,7 +8,8 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.23/jspdf.plugin.autotable.min.js"></script>
     <style>
         body {
             font-family: 'Inter', sans-serif;
@@ -291,11 +292,11 @@
                  </div>
                  <div id="completed-controls" class="hidden flex items-center gap-4 mt-4 sm:mt-0">
                      <select id="date-filter-select" class="bg-gray-700 border border-gray-600 rounded-lg px-3 py-2 text-white focus:outline-none focus:ring-2 focus:ring-blue-500"></select>
-                     <button id="export-excel-btn" class="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2 px-4 rounded-lg transition duration-300 flex items-center gap-2">
+                     <button id="export-pdf-btn" class="bg-green-600 hover:bg-green-700 text-white font-semibold py-2 px-4 rounded-lg transition duration-300 flex items-center gap-2">
                          <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
-                           <path fill-rule="evenodd" d="M3 4a1 1 0 011-1h4a1 1 0 010 2H4v10h10v-4a1 1 0 112 0v4a2 2 0 01-2 2H4a2 2 0 01-2-2V5a2 2 0 012-2h4a1 1 0 010 2h-4v10H4V4z" clip-rule="evenodd" />
+                           <path fill-rule="evenodd" d="M6 2a2 2 0 00-2 2v12a2 2 0 002 2h8a2 2 0 002-2V7.414A2 2 0 0015.414 6L12 2.586A2 2 0 0010.586 2H6zm5 6a1 1 0 10-2 0v3.586l-1.293-1.293a1 1 0 10-1.414 1.414l3 3a1 1 0 001.414 0l3-3a1 1 0 00-1.414-1.414L11 11.586V8z" clip-rule="evenodd" />
                          </svg>
-                         Exportar Excel
+                         Exportar PDF
                     </button>
                  </div>
             </div>
@@ -442,13 +443,14 @@
     <script src="https://cdn.jsdelivr.net/npm/tone@14.7.77/build/Tone.min.js"></script>
     <script>
         const scales = {
-            'A': { baseDate: '2026-04-17T00:00:00', name: '--', fixedShift: '00-08' },
-            'B': { baseDate: '2026-04-19T00:00:00', name: 'Etiene', fixedShift: '08-16' },
-            'C': { baseDate: '2026-04-21T00:00:00', name: 'Viviani', fixedShift: '16-00' },
-            'F': { baseDate: '2026-04-23T00:00:00', name: '--', fixedShift: null }
+            'A': { baseDate: '2025-08-30T00:00:00', name: 'Fyllype' },
+            'B': { baseDate: '2025-08-22T00:00:00', name: 'Bianca' },
+            'C': { baseDate: '2025-08-28T00:00:00', name: 'Vivini' },
+            'D': { baseDate: '2025-08-26T00:00:00', name: 'Gilcimar' },
+            'E': { baseDate: '2025-08-24T00:00:00', name: 'Adenilton' },
         };
 
-        const CYCLE_LENGTH_DAYS = 08;
+        const CYCLE_LENGTH_DAYS = 10;
         const SHIFTS = {
             '00-08': '00:00 - 08:00',
             '08-16': '08:00 - 16:00',
@@ -562,7 +564,7 @@
         const importFileInput = document.getElementById('import-file-input');
         const resetUserPasswordBtn = document.getElementById('reset-user-password-btn');
 
-        let exportExcelBtn;
+        let exportPdfBtn;
         let newActivityTitleEl, newActivityDescriptionEl, newActivityPredefinedCommentEl, newActivityContinuousEl, newActivityShortcutEl, shiftsSelector, alarmInputsContainer, addActivityBtn, selectAllDaysBtn;
         let fileToImportContent = null;
         
@@ -737,7 +739,7 @@
             userButtonsContainer.innerHTML = '';
             for (const scale in currentScales) {
                 const data = currentScales[scale];
-                const { status, shift, color, textColor } = calculateCurrentStatus(data);
+                const { status, shift, color, textColor } = calculateCurrentStatus(data.baseDate);
 
                 const button = document.createElement('button');
                 button.dataset.scale = scale;
@@ -823,13 +825,10 @@
         }
 
         // --- Lógica de cálculo de escala ---
-        function calculateCurrentStatus(scaleData) {
-            const baseDateStr = scaleData.baseDate;
-            const fixedShift = scaleData.fixedShift;
-
+        function calculateCurrentStatus(baseDateStr) {
             if (baseDateStr === 'on_vacation') {
                 return {
-                    status: 'Folguista',
+                    status: 'Férias',
                     shift: null,
                     color: 'bg-cyan-500',
                     textColor: 'text-cyan-400'
@@ -844,28 +843,19 @@
 
             let shiftInfo = { start: -1, end: -1, text: null };
 
-            if (dayInCycle >= 0 && dayInCycle <= 5) {
-                // Dias de Trabalho (0 a 5 no ciclo de 10 dias representam os 6 dias trabalhados)
-                let currentShiftKey = '';
-                if (fixedShift) {
-                    currentShiftKey = fixedShift;
-                } else {
-                    if (dayInCycle >= 0 && dayInCycle <= 1) currentShiftKey = '00-08';
-                    else if (dayInCycle >= 2 && dayInCycle <= 3) currentShiftKey = '08-16';
-                    else if (dayInCycle >= 4 && dayInCycle <= 5) currentShiftKey = '16-00';
-                }
-
-                if (currentShiftKey === '00-08') shiftInfo = { start: 0, end: 8, text: SHIFTS['00-08'] };
-                else if (currentShiftKey === '08-16') shiftInfo = { start: 8, end: 16, text: SHIFTS['08-16'] };
-                else if (currentShiftKey === '16-00') shiftInfo = { start: 16, end: 24, text: SHIFTS['16-00'] };
-                
+            if (dayInCycle >= 0 && dayInCycle <= 1) {
+                shiftInfo = { start: 0, end: 8, text: SHIFTS['00-08'] };
+            } else if (dayInCycle >= 2 && dayInCycle <= 3) {
+                shiftInfo = { start: 8, end: 16, text: SHIFTS['08-16'] };
+            } else if (dayInCycle >= 4 && dayInCycle <= 5) {
+                shiftInfo = { start: 16, end: 24, text: SHIFTS['16-00'] };
             } else {
                 const folgaDay = dayInCycle - 5; // Vai de 1 a 4
                 
                 if (folgaDay === 4 && currentHour >= 16) {
                     return {
                         status: 'Próximo Turno',
-                        shift: fixedShift ? SHIFTS[fixedShift] : SHIFTS['00-08'],
+                        shift: SHIFTS['00-08'],
                         color: 'bg-orange-500',
                         textColor: 'text-orange-400'
                     };
@@ -922,7 +912,7 @@
             }
             
             for (const [scale, data] of Object.entries(currentScales)) {
-                const { status, shift, color, textColor } = calculateCurrentStatus(data);
+                const { status, shift, color, textColor } = calculateCurrentStatus(data.baseDate);
                 const nameInputHTML = isAdmin ?
                     `<input type="text" value="${data.name}" data-scale="${scale}" class="w-full bg-transparent text-lg text-white mb-2 pb-1 border-b border-gray-700 focus:outline-none focus:border-blue-400" onchange="updateName(this)">` :
                     `<p class="w-full bg-transparent text-lg text-white mb-2 pb-1">${data.name}</p>`;
@@ -932,28 +922,15 @@
                 const dateForInputValue = (isOnVacation ? originalData.lastBaseDate : originalData.baseDate) || new Date().toISOString();
                 const baseDateForInput = new Date(dateForInputValue).toISOString().split('T')[0];
 
-                const fixedShiftHTML = isAdmin ? `
-                    <div class="mt-3">
-                        <label class="text-xs text-gray-400 block mb-1">Regra de Turno:</label>
-                        <div class="flex flex-wrap gap-1">
-                            <button onclick="updateFixedShift('${scale}', null)" class="px-2 py-1 text-xs rounded border ${!originalData.fixedShift ? 'bg-blue-600 text-white border-blue-500' : 'bg-gray-700 text-gray-300 border-gray-600'} transition-colors" ${isOnVacation ? 'disabled' : ''}>Rotativo</button>
-                            <button onclick="updateFixedShift('${scale}', '00-08')" class="px-2 py-1 text-xs rounded border ${originalData.fixedShift === '00-08' ? 'bg-blue-600 text-white border-blue-500' : 'bg-gray-700 text-gray-300 border-gray-600'} transition-colors" ${isOnVacation ? 'disabled' : ''}>T1 Fixo</button>
-                            <button onclick="updateFixedShift('${scale}', '08-16')" class="px-2 py-1 text-xs rounded border ${originalData.fixedShift === '08-16' ? 'bg-blue-600 text-white border-blue-500' : 'bg-gray-700 text-gray-300 border-gray-600'} transition-colors" ${isOnVacation ? 'disabled' : ''}>T2 Fixo</button>
-                            <button onclick="updateFixedShift('${scale}', '16-00')" class="px-2 py-1 text-xs rounded border ${originalData.fixedShift === '16-00' ? 'bg-blue-600 text-white border-blue-500' : 'bg-gray-700 text-gray-300 border-gray-600'} transition-colors" ${isOnVacation ? 'disabled' : ''}>T3 Fixo</button>
-                        </div>
-                    </div>
-                ` : '';
-
                 const dateInputHTML = isAdmin ? `
-                    <div class="mt-2 p-3 bg-gray-900/50 rounded-lg space-y-2 border border-gray-700">
+                    <div class="mt-2 space-y-2">
                         <div>
                             <label for="date-${scale}" class="text-xs text-gray-400">Data de Início:</label>
                             <input type="date" id="date-${scale}" value="${baseDateForInput}" data-scale="${scale}" class="w-full bg-gray-700 border border-gray-600 rounded px-2 py-1 text-sm focus:outline-none focus:ring-1 focus:ring-blue-500 disabled:opacity-50" onchange="updateBaseDate(this)" ${isOnVacation ? 'disabled' : ''}>
                         </div>
-                        ${fixedShiftHTML}
-                        <div class="flex items-center gap-2 pt-2 border-t border-gray-700 mt-2">
+                        <div class="flex items-center gap-2">
                             <input type="checkbox" id="vacation-${scale}" data-scale="${scale}" class="form-checkbox bg-gray-600 border-gray-500 text-cyan-400 rounded focus:ring-cyan-500" onchange="toggleVacation(this)" ${isOnVacation ? 'checked' : ''}>
-                            <label for="vacation-${scale}" class="text-xs text-gray-400">Folguista</label>
+                            <label for="vacation-${scale}" class="text-xs text-gray-400">Férias</label>
                         </div>
                     </div>` : '';
 
@@ -1316,7 +1293,7 @@
                 });
             } else {
                 // Se não, instancia novas atividades a partir da lista mestre.
-                const userStatus = calculateCurrentStatus(currentScales[activeUser]);
+                const userStatus = calculateCurrentStatus(currentScales[activeUser].baseDate);
                 sessionActivities = []; // Limpa antes de popular
 
                 if (userStatus.status === 'Trabalhando' || userStatus.status === 'Próximo Turno') {
@@ -1403,7 +1380,7 @@
             const totalTimeText = document.getElementById('total-time-text');
             if(totalTimeText) totalTimeText.textContent = formattedTotalTime;
 
-            const dedicatedTimeGoalInSeconds = 7.5 * 3600; // 7.5 horas em segundos
+            const dedicatedTimeGoalInSeconds = 8 * 3600; // 8 horas em segundos
             const dedicatedTimePercentage = Math.min((totalElapsedTime / dedicatedTimeGoalInSeconds) * 100, 100);
             const dedicatedTimeBar = document.getElementById('dedicated-time-bar');
             if (dedicatedTimeBar) {
@@ -2128,7 +2105,6 @@
                            if(loadedScales[scaleKey].name) scales[scaleKey].name = loadedScales[scaleKey].name;
                            if(loadedScales[scaleKey].baseDate) scales[scaleKey].baseDate = loadedScales[scaleKey].baseDate;
                            if(loadedScales[scaleKey].lastBaseDate) scales[scaleKey].lastBaseDate = loadedScales[scaleKey].lastBaseDate;
-                           if(loadedScales[scaleKey].fixedShift !== undefined) scales[scaleKey].fixedShift = loadedScales[scaleKey].fixedShift;
                         }
                     }
                 } catch(e) {
@@ -2183,14 +2159,6 @@
             const scale = inputElement.getAttribute('data-scale');
             if (scales[scale] && inputElement.value && scales[scale].baseDate !== 'on_vacation') {
                 scales[scale].baseDate = `${inputElement.value}T00:00:00`;
-                saveState();
-                renderSchedules();
-            }
-        };
-
-        window.updateFixedShift = (scale, value) => {
-            if (scales[scale]) {
-                scales[scale].fixedShift = value;
                 saveState();
                 renderSchedules();
             }
@@ -2270,11 +2238,6 @@
                 const tempBaseDate = bridgedScales[scaleA].baseDate;
                 bridgedScales[scaleA].baseDate = bridgedScales[scaleB].baseDate;
                 bridgedScales[scaleB].baseDate = tempBaseDate;
-                
-                // Swap fixedShift
-                const tempFixedShift = bridgedScales[scaleA].fixedShift;
-                bridgedScales[scaleA].fixedShift = bridgedScales[scaleB].fixedShift;
-                bridgedScales[scaleB].fixedShift = tempFixedShift;
 
                 processed.add(scaleA);
                 processed.add(scaleB);
@@ -2481,7 +2444,7 @@
             renderActivities(); 
         }
 
-        function exportToExcel() {
+        function exportToPDF() {
             const reportDateKey = dateFilterSelect.value;
             const todayKey = new Date().toISOString().split('T')[0];
             const pendingActivities = sessionActivities.filter(act => !act.isCompleted);
@@ -2491,11 +2454,14 @@
                 exportConfirmModal.classList.remove('hidden');
                 setTimeout(() => exportConfirmModalContent.classList.remove('scale-95', 'opacity-0'), 10);
             } else {
-                _generateExcel();
+                _generatePDF();
             }
         }
 
-        function _generateExcel() {
+        function _generatePDF() {
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF();
+
             const history = JSON.parse(localStorage.getItem('logisticsControlTower_completedHistory')) || {};
             const userHistory = history[activeUser] || {};
             
@@ -2510,43 +2476,51 @@
             completedActivities.sort((a,b) => new Date(a.completionTimeRecord) - new Date(b.completionTimeRecord));
 
             const userName = scales[activeUser].name;
+            const reportDate = new Date(reportDateKey);
+            reportDate.setDate(reportDate.getDate() + 1); // Adjust for timezone
+            const formattedDate = reportDate.toLocaleDateString('pt-BR');
 
-            const exportData = completedActivities.map(activity => {
+            doc.setFontSize(18);
+            doc.text("Relatório de Turno - Atividades Concluídas", 105, 15, { align: 'center' });
+            doc.setFontSize(12);
+            doc.text(`Operador: ${userName} (Escala ${activeUser})`, 14, 25);
+            doc.text(`Data: ${formattedDate}`, 14, 32);
+
+            let totalElapsedTime = 0;
+            completedActivities.forEach(act => { totalElapsedTime += act.elapsedTime || 0; });
+            const formattedTotalTime = new Date(totalElapsedTime * 1000).toISOString().substr(11, 8);
+            
+            doc.text(`Total de Atividades Concluídas: ${completedActivities.length}`, 196, 25, { align: 'right' });
+            doc.text(`Tempo Total Dedicado: ${formattedTotalTime}`, 196, 32, { align: 'right' });
+
+            const tableColumn = ["Atividade", "Status", "Início", "Fim", "Duração", "Comentário"];
+            const tableRows = [];
+
+            completedActivities.forEach(activity => {
                 const startTime = activity.startTimeRecord ? new Date(activity.startTimeRecord).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : 'N/A';
                 const endTime = activity.completionTimeRecord ? new Date(activity.completionTimeRecord).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : 'N/A';
                 const duration = new Date((activity.elapsedTime || 0) * 1000).toISOString().substr(11, 8);
-                
+                const comment = activity.comment ? doc.splitTextToSize(activity.comment, 50) : '-';
+                const title = doc.splitTextToSize(activity.text, 50);
                 let statusText = 'Concluída';
                 if (activity.completionStatus === 'partial') statusText = 'Parcialmente';
                 else if (activity.completionStatus === 'not_done') statusText = 'Não Realizada';
-
-                return {
-                    'Atividade': activity.text,
-                    'Status': statusText,
-                    'Início': startTime,
-                    'Fim': endTime,
-                    'Duração': duration,
-                    'Comentário': activity.comment || '-'
-                };
+                tableRows.push([title, statusText, startTime, endTime, duration, comment]);
             });
 
-            const worksheet = XLSX.utils.json_to_sheet(exportData);
-            
-            // Ajustar largura das colunas
-            const wscols = [
-                {wch: 50}, // Atividade
-                {wch: 15}, // Status
-                {wch: 10}, // Início
-                {wch: 10}, // Fim
-                {wch: 10}, // Duração
-                {wch: 60}  // Comentário
-            ];
-            worksheet['!cols'] = wscols;
+            doc.autoTable({
+                head: [tableColumn], body: tableRows, startY: 40, theme: 'striped',
+                headStyles: { fillColor: [38, 50, 56] }, styles: { cellPadding: 2, fontSize: 8, valign: 'middle' },
+                columnStyles: { 0: { cellWidth: 50 }, 1: { cellWidth: 20 }, 5: { cellWidth: 'auto' } }
+            });
 
-            const workbook = XLSX.utils.book_new();
-            XLSX.utils.book_append_sheet(workbook, worksheet, "Relatório de Turno");
-            
-            XLSX.writeFile(workbook, `Relatorio_Turno_${userName.replace(/ /g, '_')}_${reportDateKey}.xlsx`);
+            const pageCount = doc.internal.getNumberOfPages();
+            for (let i = 1; i <= pageCount; i++) {
+                doc.setPage(i);
+                doc.setFontSize(8);
+                doc.text(`Página ${i} de ${pageCount}`, 196, doc.internal.pageSize.height - 10, { align: 'right' });
+            }
+            doc.save(`Relatorio_Turno_${userName.replace(/ /g, '_')}_${reportDateKey}.pdf`);
         }
 
 
@@ -2569,8 +2543,8 @@
         }
 
         function initializeMainApp() {
-            exportExcelBtn = document.getElementById('export-excel-btn');
-            if(exportExcelBtn) exportExcelBtn.addEventListener('click', exportToExcel);
+            exportPdfBtn = document.getElementById('export-pdf-btn');
+            if(exportPdfBtn) exportPdfBtn.addEventListener('click', exportToPDF);
             
             const savedSoundPref = localStorage.getItem('logisticsControlTower_soundEnabled');
             isSoundEnabled = savedSoundPref === 'true';
@@ -2869,7 +2843,7 @@
 
             submitExportBtn.addEventListener('click', () => {
                 _autoCompletePendingActivities();
-                _generateExcel();
+                _generatePDF();
                 exportConfirmModalContent.classList.add('scale-95', 'opacity-0');
                 setTimeout(() => exportConfirmModal.classList.add('hidden'), 300);
             });
